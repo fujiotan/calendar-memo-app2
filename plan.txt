@@ -1,0 +1,70 @@
+
+
+
+カレンダー機能
+
+・7×6列（配列で42個のセルを作る）
+・当日は太字
+・選択日は、枠を赤
+・日曜日は赤、土曜日は青
+・翌月・前月の文字は薄字
+
+Types
+interface DateItem {
+  id: Date.now()
+  dateKey: 2000-01-01
+  isToday: boolean
+  isMonth: boolean
+}
+
+DateItem [
+  id: Date.now()
+  dateKey: 2000-01-01
+  isToday: false
+  isMonth: false
+]
+
+リアクティブ
+const dateItem = ref<DateItem[]>([])
+const today = ref<string>('')
+const selectedDate = ref<string>('') 2000-00-00
+
+関数
+formatedDate: selectedDateを作成
+firstDate: 月初めの1日を取得
+startDate: カレンダーの初日を取得（42回回す初日）
+showYear : 年の表示
+showMonth: 月表示
+showDate : 日表示
+showYmd  : 年月日の表示（2000-00-00）
+dayArray : 曜日の配列
+createDateCell : 42回曜日を生成する
+
+
+上方のの翌月・前月で月を移動
+
+Todo/Memo登録機能
+
+・Todo/Memoの切り替えはTypeにて指定する。
+・todo
+	id: string()
+	type: todo | memo
+	date: date(new Date().toISOString('sv-SE'))
+	dateKey: string(2000-01-01)
+	title: string
+	content: string
+	doit; boolean
+	createdAt: date
+	updatedAt: date
+・memo
+	id: string()
+	type: todo | memo
+	date: date(new Date().toISOString('sv-SE'))
+	dateKey: string(2000-01-01)
+	title: string
+	content: string
+	createdAt: date
+	updatedAt: date
+	
+Todo/Memo表示機能
+・指定日（初期は当日）
