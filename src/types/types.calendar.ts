@@ -22,3 +22,18 @@ export interface Memo {
   createdAt: string
   updatedAt: string
 }
+
+// メモ機能新規型2
+export type AddItemPayLoad = {
+  type: ItemType
+  title: string
+  content: string
+}
+
+// メモ機能更新型
+export interface editMemo {
+  id: number
+  type: ItemType
+  title: string
+  content: string
+}

@@ -1,284 +1,17 @@
-<script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import type { ItemType, SendType, FilterType, SortType, Memo } from './types/calendar'
-import CalendarHead from './components/CalendarHead.vue'
-import Calendar from './components/Calendar.vue'
-import ItemDate from './components/ItemDate.vue'
-import ItemAll from './components/ItemAll.vue'
-import Form from './components/Form.vue'
-import { sameDate, sameMonth, formatedDate } from './utils/date'
-
-// カレンダー用変数
-const now = new Date() 
-const daySet = ['日', '月', '火', '水', '木', '金', '土']
-
-// リアクティブ
-const displayDate = ref<Date>(now)
-const today = ref<Date>(now) 
-const selectedDate = ref<Date | null>(now) 
-
-const selectedMonth = computed(() => {
-  return displayDate.value.getMonth() + 1
-})
-
-// electedDateの月初めの日
-const firstDate = computed(() => {
-  const first = new Date(displayDate.value)
-  return new Date(first.getFullYear(), first.getMonth(), 1)
-})
-// electedDateのカレンダーの始点日
-const startDate = (): Date => {
-  const start = new Date(firstDate.value) // 別インスタンス作成
-  const firstDay = start.getDay()
-  start.setDate(start.getDate() - firstDay)
-  return start
-}
-
-// 月選ぶ→startDateで月の1日を変える→firstDateが変わる・createDateCellが変わる
-// 月選ぶ→startDateで月の1日を変える→selectedMonthが変わる
-
-
-// 日付選択
-const selectDate = (dateKey: string) => {
-  selectedDate.value = new Date(dateKey)
-}
-// 前月
-const prevMonth = () => {
-  const target = new Date(displayDate.value)
-  target.setMonth(target.getMonth() - 1)
-  displayDate.value = target
-  selectedDate.value = null
-}
-// 翌月
-const nextMonth = () => {
-  console.log('next')
-  const target = new Date(displayDate.value)
-  const prev   = target.setMonth(target.getMonth() + 1)
-  selectedDate.value = new Date(prev)
-}
-
-// カレンダーのマス目作成
-const createDateCell = computed(() => {
-  // 日ごとのデータの作成
-  const result = []
-  for(var i = 0; i < 42; i++){
-    // date
-    const pinedDate = startDate().setDate(startDate().getDate() + i)
-    const cellDate = new Date(pinedDate).getDate()
-    const dateKey = formatedDate(new Date(pinedDate))
-    const isToday = sameDate(dateKey, formatedDate(new Date()))
-    const isMonth = sameMonth(dateKey, formatedDate(displayDate.value))
-    //console.log(pinedDate)
-    //console.log(cellDate)
-    //console.log(dateKey)
-    result.push({
-      id: pinedDate, //Unixミリ秒
-      date: cellDate, // 1
-      dateKey: dateKey, // 2000-01-01
-      isToday: isToday, // boolean
-      isMonth: isMonth //boolean
-    })
-
-    // 日ごとのデータの登録
-  }
-  return result
-})
-
-
-const STORAGE_KEY = 'strage'
-
-const localStrageItems = () => {
-  const saved = localStorage.getItem(STORAGE_KEY)
-  if(!saved) return []
-  try{
-    const parsed: unknown = JSON.parse(saved)
-    if(!Array.isArray(parsed)) return []
-    return parsed.filter((item): item is Memo => {
-      return (
-        typeof item === 'object' &&
-        item !== null &&
-        'id' in item &&
-        'type' in item &&
-        'date' in item &&
-        'title' in item &&
-        'content' in item &&
-        'done' in item &&
-        'createdAt' in item &&
-        'updatedAt' in item &&
-        typeof item.id === 'number' &&
-        typeof item.type === 'string' &&
-        typeof item.date === 'string' &&
-        typeof item.title === 'string' &&
-        typeof item.content === 'string' &&
-        typeof item.done === 'boolean' &&
-        typeof item.createdAt === 'string' &&
-        typeof item.updatedAt === 'string'
-      )
-    })
-  }catch{
-    return []
-  }
-}
-
-const itemType = ref<ItemType>('todo')
-const title = ref<string>('')
-const content = ref<string>('')
-const memos = ref<Memo[]>(localStrageItems())
-const label = ref<SendType>('send')
-const editType  = ref<number | null>(null) // number:編集No | null:新規記事
-const filterType = ref<FilterType>('all')
-const sortType = ref<SortType>('asc')
-
-watch(
-  memos,
-  (newMemos) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newMemos))
-  },{deep: true}
-)
-
-// 投稿
-const onSubmit = () => {
-  if(!selectedDate.value) return
-  if(!title.value.trim()) return ''
-  if(!content.value.trim()) return ''
-  if(editType.value === null){
-    const newMemo: Memo = {
-      id: Date.now(),
-      type: itemType.value,
-      date: formatedDate(selectedDate.value), // 2000-01-01
-      title: title.value,
-      content: content.value,
-      done: false,
-      createdAt: new Date().toLocaleDateString('sv-SE'),
-      updatedAt: new Date().toLocaleDateString('sv-SE')
-    }
-    memos.value.unshift(newMemo)
-  }else{
-    const target = memos.value.find(item => item.id === editType.value)
-    if(!target) return
-    target.type = itemType.value
-    target.title = title.value
-    target.content = content.value
-    target.updatedAt = new Date().toLocaleDateString('sv-SE')
-  }
-  itemType.value = 'todo'
-  title.value = ''
-  content.value = ''
-  editType.value = null
-}
-// 削除
-const onDelete = (itemId: number) => {
-  memos.value = memos.value.filter(item => {
-    return item.id !== itemId
-  })
-}
-// 編集時フォーム内容形成
-const onEdit = (payload: {id: number, title: string, content: string}) => {
-  const target = memos.value.find(item => item.id === payload.id)
-  if(!target) return
-  itemType.value = target.type
-  title.value = target.title
-  content.value = target.content
-  editType.value = payload.id
-  label.value = 'update'
-}
-
-// 日付アイテムリスト作成
-const filteredDateItems = computed(() => {
-  return memos.value.filter((item) => {
-    return item.date === formatedDate(selectedDate.value)
-  }
-)})
-
-// アイテムソート（日付順）を変更
-const sortDateOrder = () => {
-  sortType.value = sortType.value === 'asc' ?  'desc' : 'asc'
-}
-
-// アイテムフィルタータイプを変更
-const sortTodoSelect = (type: string) => {
-  if(type === 'todo'){
-    filterType.value = 'todo'
-  }else if(type === 'memo'){
-    filterType.value = 'memo'
-  }else{
-    filterType.value = 'all'
-  }
-}
-
-// ソートアイテムリスト作成
-const filterdSortItems = computed ((): Memo[] => {
-  let crone: Memo[] = []
-  if(filterType.value === 'todo'){
-    crone = memos.value.filter(item => {
-      return item.type === 'todo'
-    })
-  }else if(filterType.value === 'memo'){
-    crone = memos.value.filter(item => {
-      return item.type === 'memo'
-    })
-  }else{
-    crone = [...memos.value]
-  }
-  crone = crone.sort((a, b) => {
-    const timeA = new Date(a.date).getTime()
-    const timeB = new Date(b.date).getTime()
-    return sortType.value === 'asc' ? timeA - timeB : timeB - timeA
-  })
-  return crone
-})
-</script>
-
 <template>
-  <div class="app">
-    <div class="calendar-panel">
-      <CalendarHead
-        :selected-month="selectedMonth"
-        :day-set="daySet"
-        @prev-month="prevMonth"
-        @next-month="nextMonth"
-      />
-      <Calendar
-        :create-date-cell="createDateCell"
-        :today="today"
-        :display-date="displayDate"    
-        :selected-date="selectedDate"
-        :select-date="selectDate"
-      />
-    </div>
+  <div class="app-shell">
+    <header class="app-header">
+      <h1>カレンダー式 Todo / Memo</h1>
+      <nav class="nav-links">
+        <RouterLink to="/">ホーム</RouterLink>
+        <RouterLink to="/create">新規作成</RouterLink>
+      </nav>
+    </header>
 
-    <div class="side-panel">
-      <Form
-        :formated-date="formatedDate(selectedDate)"
-        :label="label"
-        :item-type="itemType"
-        :title="title"
-        :content="content"
-        @update:item-type="itemType = $event"
-        @update:title="title = $event"
-        @update:content="content = $event"
-        @submit="onSubmit"
-      />
-      <ItemDate
-        :filtered-date="formatedDate(selectedDate)"
-        :filtered-date-items="filteredDateItems"
-        @delete="onDelete"
-        @edit="onEdit"
-      />
-    </div>
+    <main class="app-main">
+      <RouterView />
+    </main>
   </div>
-
-  <div class="app-bottom">
-    <ItemAll
-      :filterd-sort-items="filterdSortItems"
-      :sort-type="sortType"
-      @edit="onEdit"
-      @delete="onDelete"
-      @sort-date-order="sortDateOrder"
-      @sort-todo-select="sortTodoSelect"
-    />
-  </div>
-
 </template>
 
 <style>
@@ -286,9 +19,38 @@ const filterdSortItems = computed ((): Memo[] => {
   box-sizing: border-box;
 }
 
+.app-shell {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.app-header {
+  margin-bottom: 24px;
+}
+
+h1 {margin:10px;}
+
+.nav-links {
+  display: flex;
+  gap:10px;
+  justify-content: center;
+}
+
+.app-main {
+  display: block;
+}
+
+.app-header h1, .app-header nav {margin-bottom:10px;}
+
+
+* {
+  box-sizing: border-box;
+}
+
 .app, .app-bottom {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 24px;
   padding: 24px;
 }

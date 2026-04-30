@@ -1,15 +1,14 @@
 <script setup lang="ts">
+import { daySet } from '../constans/constants.calendar'
 
-defineProps <{
-    selectedMonth: number
-    daySet: object
+const props = defineProps<{
+  selectedMonth: number
 }>()
 
 const emit = defineEmits<{
   (e: 'prevMonth'): void
   (e: 'nextMonth'): void
 }>()
-
 </script>
 
 <template>
